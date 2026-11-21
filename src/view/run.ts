@@ -1,7 +1,6 @@
-import * as Phaser from 'phaser';
-import {SynthAudio} from '../audio/synth.js';
-import {SnakeSession, gardenConfig, type DirectionName, type Mode, type Speed} from '../model/snake.js';
-import {decodeSave, encodeSave, sessionFromSave} from '../model/save.js';
+import {SynthAudio} from '../audio/synth.ts';
+import {SnakeSession, gardenConfig, type DirectionName, type Mode, type Speed} from '../model/snake.ts';
+import {decodeSave, encodeSave, sessionFromSave} from '../model/save.ts';
 
 interface FileInfo {
   data: Uint8Array;
@@ -48,62 +47,9 @@ export interface ViewHandle {
 }
 
 const COLORS = {
-  standard: {field: 0x20362a, grid: 0x314b3b, rock: 0x493f46, head: 0xf2d760, body: 0x65c777, food: 0xf26b68},
-  high: {field: 0x090d0a, grid: 0xffffff, rock: 0x777077, head: 0xffff6e, body: 0x69ff8a, food: 0xff7777},
+  standard: {field: '#20362a', grid: 'rgba(49, 75, 59, 0.4)', rock: '#493f46', head: '#f2d760', body: '#65c777', food: '#f26b68'},
+  high: {field: '#090d0a', grid: 'rgba(255, 255, 255, 0.4)', rock: '#777077', head: '#ffff6e', body: '#69ff8a', food: '#ff7777'},
 };
-
-class GardenScene extends Phaser.Scene {
-  private graphics!: Phaser.GameObjects.Graphics;
-
-  constructor(
-    private readonly current: () => SnakeSession,
-    private readonly highContrast: () => boolean,
-    private readonly changed: (session: SnakeSession, before: {score: number; over: boolean; won: boolean}) => void,
-  ) {
-    super({key: 'snake-garden'});
-  }
-
-  create(): void {
-    this.graphics = this.add.graphics();
-  }
-
-  update(_time: number, delta: number): void {
-    const session = this.current();
-    const before = {score: session.score, over: session.over, won: session.won};
-    session.advance(delta);
-    this.changed(session, before);
-    this.draw(session);
-  }
-
-  private draw(session: SnakeSession): void {
-    const colors = COLORS[this.highContrast() ? 'high' : 'standard'];
-    const cell = 32;
-    this.graphics.clear();
-    this.graphics.fillStyle(colors.field, 1);
-    this.graphics.fillRect(0, 0, 512, 512);
-    this.graphics.lineStyle(1, colors.grid, .28);
-    for (let i = 0; i <= session.gridCols; i += 1) {
-      this.graphics.lineBetween(i * cell, 0, i * cell, 512);
-      this.graphics.lineBetween(0, i * cell, 512, i * cell);
-    }
-    for (const rock of session.rocks) {
-      this.graphics.fillStyle(colors.rock, 1);
-      this.graphics.fillRoundedRect(rock.x * cell + 3, rock.y * cell + 3, cell - 6, cell - 6, 7);
-      this.graphics.fillStyle(0x746a70, 1);
-      this.graphics.fillCircle(rock.x * cell + 12, rock.y * cell + 11, 3);
-    }
-    session.snake.forEach((part, index) => {
-      this.graphics.fillStyle(index === 0 ? colors.head : colors.body, 1);
-      this.graphics.fillRoundedRect(part.x * cell + 3, part.y * cell + 3, cell - 6, cell - 6, index === 0 ? 10 : 7);
-    });
-    if (session.food) {
-      this.graphics.fillStyle(colors.food, 1);
-      this.graphics.fillCircle(session.food.x * cell + 16, session.food.y * cell + 16, 9);
-      this.graphics.fillStyle(0x7acb5a, 1);
-      this.graphics.fillEllipse(session.food.x * cell + 19, session.food.y * cell + 8, 8, 4);
-    }
-  }
-}
 
 function seed(): string {
   const bytes = new Uint32Array(2);
@@ -300,26 +246,133 @@ export async function startView(container: HTMLElement, signal: AbortSignal, hos
   volume.disabled = !sound.checked;
   container.classList.toggle('snake-reduced-motion', motion.checked);
 
-  const scene = new GardenScene(
-    () => session,
-    () => contrast.checked,
-    (current, before) => changed(current, before),
-  );
-  const game = new Phaser.Game({
-    type: Phaser.CANVAS,
-    parent: board,
-    width: 512,
-    height: 512,
-    backgroundColor: '#20362a',
-    audio: {noAudio: true},
-    scale: {mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH},
-    scene,
-  });
-  const resizeObserver = new ResizeObserver(() => {
-    if (!disposed && game.isBooted) {
-      game.scale.getParentBounds();
-      game.scale.refresh();
+  const canvas = doc.createElement('canvas');
+  canvas.className = 'snake-canvas';
+  canvas.setAttribute('role', 'img');
+  canvas.setAttribute('aria-label', 'Snake Garden playfield');
+  board.append(canvas);
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('2D Canvas unavailable');
+
+  let animFrame = 0;
+  let lastTime = performance.now();
+
+  const draw = () => {
+    if (disposed || !ctx) return;
+    const colors = COLORS[contrast.checked ? 'high' : 'standard'];
+    const rect = board.getBoundingClientRect();
+    const measuredW = Math.max(240, Math.floor(rect.width || board.clientWidth || 512));
+    const measuredH = Math.max(240, Math.floor(rect.height || board.clientHeight || 512));
+    const dpr = Math.min(window.devicePixelRatio || 1, 4);
+
+    const cellW = Math.floor((measuredW - 16) / session.gridCols);
+    const cellH = Math.floor((measuredH - 16) / session.gridRows);
+    const cellSize = Math.max(8, Math.min(cellW, cellH));
+    const boardW = cellSize * session.gridCols;
+    const boardH = cellSize * session.gridRows;
+    const offsetX = Math.floor((measuredW - boardW) / 2);
+    const offsetY = Math.floor((measuredH - boardH) / 2);
+
+    const targetBufW = Math.round(measuredW * dpr);
+    const targetBufH = Math.round(measuredH * dpr);
+    if (canvas.width !== targetBufW || canvas.height !== targetBufH) {
+      canvas.width = targetBufW;
+      canvas.height = targetBufH;
     }
+    canvas.style.width = `${measuredW}px`;
+    canvas.style.height = `${measuredH}px`;
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, measuredW, measuredH);
+
+    ctx.fillStyle = colors.field;
+    ctx.fillRect(offsetX, offsetY, boardW, boardH);
+
+    ctx.strokeStyle = colors.grid;
+    ctx.lineWidth = 1;
+    for (let i = 0; i <= session.gridCols; i++) {
+      ctx.beginPath();
+      ctx.moveTo(offsetX + i * cellSize, offsetY);
+      ctx.lineTo(offsetX + i * cellSize, offsetY + boardH);
+      ctx.stroke();
+    }
+    for (let j = 0; j <= session.gridRows; j++) {
+      ctx.beginPath();
+      ctx.moveTo(offsetX, offsetY + j * cellSize);
+      ctx.lineTo(offsetX + boardW, offsetY + j * cellSize);
+      ctx.stroke();
+    }
+
+    for (const rock of session.rocks) {
+      ctx.fillStyle = colors.rock;
+      const rx = offsetX + rock.x * cellSize + 2;
+      const ry = offsetY + rock.y * cellSize + 2;
+      const rw = cellSize - 4;
+      if (ctx.roundRect) {
+        ctx.beginPath();
+        ctx.roundRect(rx, ry, rw, rw, Math.max(2, cellSize * 0.2));
+        ctx.fill();
+      } else {
+        ctx.fillRect(rx, ry, rw, rw);
+      }
+      ctx.fillStyle = '#746a70';
+      ctx.beginPath();
+      ctx.arc(rx + rw * 0.35, ry + rw * 0.35, Math.max(1, rw * 0.1), 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    session.snake.forEach((part, index) => {
+      ctx.fillStyle = index === 0 ? colors.head : colors.body;
+      const sx = offsetX + part.x * cellSize + 2;
+      const sy = offsetY + part.y * cellSize + 2;
+      const sw = cellSize - 4;
+      const r = index === 0 ? Math.max(3, cellSize * 0.3) : Math.max(2, cellSize * 0.2);
+      if (ctx.roundRect) {
+        ctx.beginPath();
+        ctx.roundRect(sx, sy, sw, sw, r);
+        ctx.fill();
+      } else {
+        ctx.fillRect(sx, sy, sw, sw);
+      }
+      if (index === 0 && sw >= 10) {
+        ctx.fillStyle = '#17221b';
+        const eyeR = Math.max(1.5, sw * 0.09);
+        ctx.beginPath();
+        ctx.arc(sx + sw * 0.3, sy + sw * 0.3, eyeR, 0, Math.PI * 2);
+        ctx.arc(sx + sw * 0.7, sy + sw * 0.3, eyeR, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    });
+
+    if (session.food) {
+      ctx.fillStyle = colors.food;
+      const fx = offsetX + session.food.x * cellSize + 2;
+      const fy = offsetY + session.food.y * cellSize + 2;
+      const fw = cellSize - 4;
+      ctx.beginPath();
+      ctx.arc(fx + fw / 2, fy + fw / 2, fw * 0.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#7acb5a';
+      ctx.beginPath();
+      ctx.ellipse(fx + fw * 0.6, fy + fw * 0.25, Math.max(1, fw * 0.2), Math.max(1, fw * 0.1), 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  };
+
+  const loop = (currentTime: number) => {
+    if (disposed) return;
+    const delta = Math.min(currentTime - lastTime, 100);
+    lastTime = currentTime;
+    const before = {score: session.score, over: session.over, won: session.won};
+    session.advance(delta);
+    changed(session, before);
+    draw();
+    if (!disposed) animFrame = requestAnimationFrame(loop);
+  };
+  animFrame = requestAnimationFrame(loop);
+
+  const resizeObserver = new ResizeObserver(() => {
+    if (!disposed) draw();
   });
   resizeObserver.observe(board);
 
@@ -658,7 +711,8 @@ export async function startView(container: HTMLElement, signal: AbortSignal, hos
       window.removeEventListener('blur', suspend);
       doc.removeEventListener('visibilitychange', visibility);
       audio.dispose();
-      game.destroy(true);
+      cancelAnimationFrame(animFrame);
+      animFrame = 0;
       container.replaceChildren();
     },
   };

@@ -6,7 +6,7 @@ export interface MountResult {
 interface HostLike {
   signal?: AbortSignal;
   ui?: {make?: (tag: string, className?: string, text?: string) => HTMLElement};
-  storage: Record<string, unknown>;
+  storage?: Record<string, unknown>;
   w?: {
     title?: string;
     ownerSub?: string;
@@ -22,7 +22,7 @@ function makeFallback(tag: string, className = '', text = ''): HTMLElement {
 }
 
 /** Synchronous entry. The Phaser engine starts after the window shell exists. */
-export function mount(host: HostLike): MountResult {
+export function mount(host: HostLike, _options?: { autostart?: boolean }): MountResult {
   const make = typeof host?.ui?.make === 'function' ? host.ui.make : makeFallback;
   const body = make('div', 'window-content snake-garden');
   body.dataset.game = 'snake-garden';
