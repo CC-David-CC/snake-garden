@@ -1,10 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "./test-shim.ts";
 import {
   SnakeSession,
   SPEED_TICK_MS,
   gardenConfig,
   type SnakeSnapshot,
-} from "../src/model/snake.js";
+} from "../src/model/snake.ts";
 
 function snapshotWith(overrides: Partial<SnakeSnapshot>): SnakeSnapshot {
   return {

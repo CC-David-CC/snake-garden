@@ -1,11 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "./test-shim.ts";
 import {
   decodeSave,
   encodeSave,
   SaveError,
   sessionFromSave,
-} from "../src/model/save.js";
-import { SnakeSession } from "../src/model/snake.js";
+} from "../src/model/save.ts";
+import { SnakeSession } from "../src/model/snake.ts";
 
 describe("Snake Garden save codec", () => {
   it("round-trips the full logical snapshot", () => {

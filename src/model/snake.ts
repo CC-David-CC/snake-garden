@@ -1,4 +1,4 @@
-import { Rng } from "./rng.js";
+import { Rng } from "./rng.ts";
 
 export const DEFAULT_GRID_COLS = 16;
 export const DEFAULT_GRID_ROWS = 16;

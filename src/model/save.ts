@@ -1,5 +1,5 @@
-import { SnakeSession, type SnakeSnapshot } from "./snake.js";
-import type { Cell, DirectionName, Mode, Speed } from "./snake.js";
+import { SnakeSession, type SnakeSnapshot } from "./snake.ts";
+import type { Cell, DirectionName, Mode, Speed } from "./snake.ts";
 
 export const SAVE_FORMAT = "ksu.game.save";
 export const SAVE_SCHEMA_VERSION = 1;
@@ -17,8 +17,10 @@ export interface SnakeSaveEnvelope {
 }
 
 export class SaveError extends Error {
-  constructor(readonly reason: string) {
+  readonly reason: string;
+  constructor(reason: string) {
     super(`snake-garden save rejected: ${reason}`);
+    this.reason = reason;
     this.name = "SaveError";
   }
 }
