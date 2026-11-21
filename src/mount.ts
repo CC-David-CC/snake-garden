@@ -37,7 +37,7 @@ export function mount(host: HostLike, _options?: { autostart?: boolean }): Mount
   if (host.signal?.aborted) abort();
 
   queueMicrotask(() => {
-    void import('./view/run.js')
+    void import('./view/run.ts')
       .then(async ({startView}) => {
         if (disposed || controller.signal.aborted) return;
         const started = await startView(body, controller.signal, host as never);

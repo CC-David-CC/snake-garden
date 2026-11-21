@@ -46,6 +46,37 @@ export interface ViewHandle {
   dispose(): void;
 }
 
+export interface SnakeLayoutMetrics {
+  w: number;
+  h: number;
+  dpr: number;
+  cellSize: number;
+  boardW: number;
+  boardH: number;
+  offsetX: number;
+  offsetY: number;
+  targetBufW: number;
+  targetBufH: number;
+  tier: 'phone' | 'desktop' | '4k';
+}
+
+export function computeLayout(containerW: number, containerH: number, gridCols: number, gridRows: number, dpr = 1): SnakeLayoutMetrics {
+  const measuredW = Math.max(240, Math.floor(containerW || 512));
+  const measuredH = Math.max(240, Math.floor(containerH || 512));
+  const effectiveDpr = Math.min(dpr || 1, 4);
+  const cellW = Math.floor((measuredW - 16) / gridCols);
+  const cellH = Math.floor((measuredH - 16) / gridRows);
+  const cellSize = Math.max(8, Math.min(cellW, cellH));
+  const boardW = cellSize * gridCols;
+  const boardH = cellSize * gridRows;
+  const offsetX = Math.floor((measuredW - boardW) / 2);
+  const offsetY = Math.floor((measuredH - boardH) / 2);
+  const targetBufW = Math.round(measuredW * effectiveDpr);
+  const targetBufH = Math.round(measuredH * effectiveDpr);
+  const tier = measuredW < 768 ? 'phone' : (measuredW >= 2560 || (measuredW >= 1920 && effectiveDpr >= 2)) ? '4k' : 'desktop';
+  return { w: measuredW, h: measuredH, dpr: effectiveDpr, cellSize, boardW, boardH, offsetX, offsetY, targetBufW, targetBufH, tier };
+}
+
 const COLORS = {
   standard: {field: '#20362a', grid: 'rgba(49, 75, 59, 0.4)', rock: '#493f46', head: '#f2d760', body: '#65c777', food: '#f26b68'},
   high: {field: '#090d0a', grid: 'rgba(255, 255, 255, 0.4)', rock: '#777077', head: '#ffff6e', body: '#69ff8a', food: '#ff7777'},
@@ -261,20 +292,10 @@ export async function startView(container: HTMLElement, signal: AbortSignal, hos
     if (disposed || !ctx) return;
     const colors = COLORS[contrast.checked ? 'high' : 'standard'];
     const rect = board.getBoundingClientRect();
-    const measuredW = Math.max(240, Math.floor(rect.width || board.clientWidth || 512));
-    const measuredH = Math.max(240, Math.floor(rect.height || board.clientHeight || 512));
     const dpr = Math.min(window.devicePixelRatio || 1, 4);
+    const layout = computeLayout(rect.width || board.clientWidth || 512, rect.height || board.clientHeight || 512, session.gridCols, session.gridRows, dpr);
+    const { w: measuredW, h: measuredH, cellSize, boardW, boardH, offsetX, offsetY, targetBufW, targetBufH } = layout;
 
-    const cellW = Math.floor((measuredW - 16) / session.gridCols);
-    const cellH = Math.floor((measuredH - 16) / session.gridRows);
-    const cellSize = Math.max(8, Math.min(cellW, cellH));
-    const boardW = cellSize * session.gridCols;
-    const boardH = cellSize * session.gridRows;
-    const offsetX = Math.floor((measuredW - boardW) / 2);
-    const offsetY = Math.floor((measuredH - boardH) / 2);
-
-    const targetBufW = Math.round(measuredW * dpr);
-    const targetBufH = Math.round(measuredH * dpr);
     if (canvas.width !== targetBufW || canvas.height !== targetBufH) {
       canvas.width = targetBufW;
       canvas.height = targetBufH;
