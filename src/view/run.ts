@@ -1,3 +1,4 @@
+import {bindGameWorkspace} from './game-workspace.ts';
 import {SynthAudio} from '../audio/synth.ts';
 import {SnakeSession, gardenConfig, type DirectionName, type Mode, type Speed} from '../model/snake.ts';
 import {decodeSave, encodeSave, sessionFromSave} from '../model/save.ts';
@@ -23,6 +24,7 @@ interface FileContext {
 }
 
 interface Host {
+  session?(): unknown;
   signal: AbortSignal;
   w?: {
     title?: string;
@@ -36,6 +38,8 @@ interface Host {
   };
   storage: {
     signedInSubject(): string | null;
+    workspaceOwner?(): string | null;
+    workspaceMirrorContext?(): ReturnType<Host['storage']['mirrorFileContext']>;
     mirrorFileContext(): Promise<FileContext>;
     pickFile?(options: unknown): Promise<string | null>;
     pickFolder?(options: unknown): Promise<string | null>;
@@ -99,9 +103,9 @@ function makeButton(doc: Document, label: string, onClick: () => void): HTMLButt
 
 export async function startView(container: HTMLElement, signal: AbortSignal, host: Host): Promise<ViewHandle> {
   const doc = container.ownerDocument;
-  const accountOwner = host.storage.signedInSubject();
-  if (!accountOwner) throw new Error('Sign in to play.');
-  const owner: string = accountOwner;
+  const gameFiles = bindGameWorkspace(host);
+  const owner = gameFiles.owner;
+  if (!owner || !gameFiles.valid()) throw new Error('An active WebOS session is required to play.');
   const state = host.w?.snakeGarden ?? {dirty: false};
   if (host.w) {
     host.w.snakeGarden = state;
@@ -123,7 +127,7 @@ export async function startView(container: HTMLElement, signal: AbortSignal, hos
   let lastScore = 0;
   let swipe: {id: number; x: number; y: number} | null = null;
 
-  const valid = () => !disposed && !signal.aborted && container.isConnected && owner === host.storage.signedInSubject();
+  const valid = () => !disposed && !signal.aborted && container.isConnected && gameFiles.valid();
   const make = (tag: string, className = '', text = '') => {
     const element = doc.createElement(tag);
     element.className = className;
@@ -523,7 +527,7 @@ export async function startView(container: HTMLElement, signal: AbortSignal, hos
     state.dirty = true;
     const snapshot = encodeSave(session);
     try {
-      const context = await host.storage.mirrorFileContext();
+      const context = await gameFiles.fileContext();
       const target = context.path(requested);
       if (!target.toLowerCase().endsWith('.game.json')) throw new Error('Use a .game.json file name.');
       let expected: string | null = null;
@@ -560,7 +564,7 @@ export async function startView(container: HTMLElement, signal: AbortSignal, hos
       watch(context, target, result.version);
       announce(result.status === 'conflict'
         ? 'Saved on this device with conflicting copies. Resolve them in Files.'
-        : 'Saved to My files; syncing with the server.');
+        : gameFiles.temporary ? 'Saved in this tab. Download the file from Files to keep a copy.' : 'Saved to My files; syncing with the server.');
     } catch (error) {
       announce('Could not save: ' + (error instanceof Error ? error.message : 'unknown error'));
     } finally {
@@ -585,7 +589,7 @@ export async function startView(container: HTMLElement, signal: AbortSignal, hos
       }
       const choice = selected || await host.storage.pickFile?.({extensions: ['.json'], signal});
       if (!choice || !valid()) return;
-      const context = await host.storage.mirrorFileContext();
+      const context = await gameFiles.fileContext();
       const target = context.path(choice);
       const file = await context.files.read(target);
       if (file.status === 'conflict') throw new Error('Resolve the conflict in Files first.');
@@ -627,7 +631,7 @@ export async function startView(container: HTMLElement, signal: AbortSignal, hos
     try {
       const folderPath = await host.storage.pickFolder?.({signal});
       if (folderPath === null || folderPath === undefined || !valid()) return;
-      const context = await host.storage.mirrorFileContext();
+      const context = await gameFiles.fileContext();
       if (!valid() || !context.valid()) return;
       path.value = context.path((folderPath === '/' ? '' : folderPath) + '/' +
         context.name(path.value.split('/').pop() || 'Snake Garden.game.json'));
@@ -679,7 +683,7 @@ export async function startView(container: HTMLElement, signal: AbortSignal, hos
     audio.setVolume(Number(volume.value) / 100);
     volume.disabled = !sound.checked;
     try {
-      localStorage.setItem('snake-garden-settings:' + owner, JSON.stringify({
+      if (!gameFiles.temporary) localStorage.setItem('snake-garden-settings:' + owner, JSON.stringify({
         sound: sound.checked, volume: Number(volume.value), motion: motion.checked, contrast: contrast.checked,
       }));
     } catch {}
@@ -740,7 +744,7 @@ export async function startView(container: HTMLElement, signal: AbortSignal, hos
 
   function readSettings(): {sound: boolean; volume: number; motion: boolean; contrast: boolean} {
     try {
-      const value = JSON.parse(localStorage.getItem('snake-garden-settings:' + owner) || 'null');
+      const value = gameFiles.temporary ? null : JSON.parse(localStorage.getItem('snake-garden-settings:' + owner) || 'null');
       if (value && typeof value.sound === 'boolean' && Number.isFinite(value.volume)) {
         return {
           sound: value.sound,
