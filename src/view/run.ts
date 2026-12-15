@@ -197,7 +197,8 @@ export async function startView(container: HTMLElement, signal: AbortSignal, hos
   const guideNote = make('div', 'snake-rive-pending', 'Rive artwork pending; procedural guide shown.');
   const goal = make('div', 'snake-goal');
   guide.append(guideArt, guideLabel, guideNote, goal);
-  play.append(board, guide);
+  const side = make('div', 'snake-side');
+  play.append(board, side);
 
   const dpad = make('div', 'snake-dpad');
   const directionButton = (label: string, direction: DirectionName) => {
@@ -210,7 +211,7 @@ export async function startView(container: HTMLElement, signal: AbortSignal, hos
     directionButton('▲ Up', 'up'),
     make('span', 'snake-dpad-spacer'),
     directionButton('◀ Left', 'left'),
-    make('span', 'snake-dpad-center', '🐍'),
+    make('span', 'snake-dpad-center'),
     directionButton('Right ▶', 'right'),
     make('span', 'snake-dpad-spacer'),
     directionButton('▼ Down', 'down'),
@@ -269,7 +270,8 @@ export async function startView(container: HTMLElement, signal: AbortSignal, hos
   warning.hidden = true;
   const status = make('div', 'app-status', 'Start a garden when ready.');
   status.setAttribute('role', 'status');
-  container.append(header, actions, summary, play, dpad, help, settings, saveDetails, warning, status);
+  side.append(dpad, warning, status, guide, help, settings, saveDetails);
+  container.append(header, actions, summary, play);
 
   const savedSettings = readSettings();
   sound.checked = savedSettings.sound;
@@ -405,6 +407,12 @@ export async function startView(container: HTMLElement, signal: AbortSignal, hos
     if (valid()) status.textContent = message;
   }
 
+  function resultMessage(): string | null {
+    if (session.won) return 'Garden complete! Choose Start game to play again.';
+    if (session.over) return 'Collision. Choose Start game to try again.';
+    return null;
+  }
+
   function refresh(): void {
     const target = session.mode === 'campaign' ? gardenConfig(session.gardenId).goal : 0;
     const phase = session.won ? 'Garden complete!' : session.over ? 'Collision — restart to try again.' :
@@ -417,7 +425,7 @@ export async function startView(container: HTMLElement, signal: AbortSignal, hos
     }
     pause.textContent = session.paused ? 'Resume' : 'Pause';
     pause.setAttribute('aria-label', pause.textContent);
-    pause.disabled = session.over;
+    pause.disabled = resultMessage() !== null;
     goal.textContent = session.mode === 'campaign'
       ? `${session.growth} of ${target} seedlings`
       : `Endless · ${session.score} points`;
@@ -431,7 +439,7 @@ export async function startView(container: HTMLElement, signal: AbortSignal, hos
   }
 
   function togglePause(): void {
-    if (busy || session.over) return;
+    if (busy || !valid() || resultMessage()) return;
     if (session.paused) {
       if (sound.checked) audio.unlock();
       session.resume();
@@ -452,7 +460,7 @@ export async function startView(container: HTMLElement, signal: AbortSignal, hos
       title: 'Unsaved garden progress', confirmLabel: 'Start new game', cancelLabel: 'Keep game',
       danger: true, signal,
     })) {
-      announce('Game paused. Press Resume to continue.');
+      announce(resultMessage() ?? 'Game paused. Press Resume to continue.');
       return;
     }
     if (!valid()) return;
@@ -488,7 +496,9 @@ export async function startView(container: HTMLElement, signal: AbortSignal, hos
     if (current.over && !before.over) {
       mark();
       if (sound.checked) (current.won ? audio.win() : audio.fail());
-      announce(current.won ? 'Garden complete! Save or start another garden.' : 'Collision. Start another garden to try again.');
+      current.pause();
+      const result = resultMessage();
+      if (result) announce(result);
     }
     refresh();
   }
@@ -541,7 +551,7 @@ export async function startView(container: HTMLElement, signal: AbortSignal, hos
             title: 'Replace saved garden', confirmLabel: 'Replace', cancelLabel: 'Cancel', danger: true, signal,
           });
           if (!replace) {
-            announce('Save cancelled. Game remains paused.');
+            announce('Save cancelled. ' + (resultMessage() ?? 'Game remains paused.'));
             return;
           }
         }
@@ -584,7 +594,7 @@ export async function startView(container: HTMLElement, signal: AbortSignal, hos
         title: 'Unsaved garden progress', confirmLabel: 'Discard progress', cancelLabel: 'Keep garden',
         danger: true, signal,
       })) {
-        announce('Game paused. Press Resume to continue.');
+        announce(resultMessage() ?? 'Game paused. Press Resume to continue.');
         return;
       }
       const choice = selected || await host.storage.pickFile?.({extensions: ['.json'], signal});
@@ -613,7 +623,8 @@ export async function startView(container: HTMLElement, signal: AbortSignal, hos
       watch(context, target, file.version);
       lastSummary = '';
       refresh();
-      announce('Garden loaded and paused. Press Resume to play.');
+      const result = resultMessage();
+      announce(result ? 'Garden loaded. ' + result : 'Garden loaded and paused. Press Resume to play.');
       opened = true;
     } catch (error) {
       announce('Could not open garden: ' + (error instanceof Error ? error.message : 'unknown error'));
@@ -651,7 +662,7 @@ export async function startView(container: HTMLElement, signal: AbortSignal, hos
       turn(direction);
     } else if (event.key === 'p' || event.key === 'P' || event.key === 'Escape') {
       event.preventDefault();
-      togglePause();
+      if (!event.repeat) togglePause();
     }
   };
   const pointerDown = (event: PointerEvent): void => {
@@ -671,7 +682,8 @@ export async function startView(container: HTMLElement, signal: AbortSignal, hos
     swipe = null;
   };
   const suspend = (): void => {
-    if (!session.over) session.pause();
+    if (!valid() || busy || session.paused || resultMessage()) return;
+    session.pause();
     refresh();
     announce('Game paused. Press Resume when ready.');
   };

@@ -72,3 +72,9 @@ performance, touch controls and signed-in recovery require separate checks.
 
 Run the storage regression tests with Node 24 using
 `node --test tests/game-workspace.test.mjs`.
+
+## Interactive controls and recovery · December 15, 2026
+
+After a collision or win, choose Start game to play again. The direction pad stays outside the board. The preview restarted after a collision, collected five seedlings and reopened the winning save.
+
+These automated guest checks passed in a private Chromium preview at 1366 × 810 with both an NVIDIA RTX PRO 6000 and SwiftShader software rendering. A separate WebGL probe identified each renderer. The checks cover this workflow and do not measure frame rate or establish phone, XR or signed-in compatibility. Guest saves last only in the current tab. Download a copy from Files before closing it.

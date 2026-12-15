@@ -1,14 +1,29 @@
-.snake-garden{display:flex;flex-direction:column;gap:10px;padding:12px;overflow:auto;background:linear-gradient(145deg,#eef7e8,#dcebdc);color:#1d3424;box-sizing:border-box}
+.snake-garden{container-type:size;display:flex;flex-direction:column;gap:10px;padding:12px;overflow:auto;background:linear-gradient(145deg,#eef7e8,#dcebdc);color:#1d3424;box-sizing:border-box}
 .snake-header,.snake-actions,.snake-save-fields{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .snake-field{display:inline-flex;align-items:center;gap:6px;font-size:14px}
 .snake-header select,.snake-actions button,.snake-dpad button,.snake-save-fields button{min-height:38px;padding:4px 12px;font-size:14px;border-radius:4px;cursor:pointer}
 .snake-garden button,.snake-garden select,.snake-garden input{font:inherit}
 .snake-summary{padding:8px 12px;border-radius:8px;background:#20362a;color:#edf8ef;font-weight:600;font-size:14px}
-.snake-play{display:flex;gap:14px;align-items:flex-start;min-height:280px}
-.snake-board{flex:1 1 480px;min-width:240px;min-height:260px;max-width:680px;aspect-ratio:1;outline-offset:3px;border-radius:10px;overflow:hidden;box-shadow:0 8px 24px #18332130;touch-action:none}
-.snake-board canvas{max-width:100%;max-height:100%;touch-action:none}
+.snake-garden > *{flex:none;min-width:0}
+.snake-garden button,.snake-garden select,.snake-garden input:not([type]){color:#183322;background:#fff;border:1px solid #52735d;min-height:44px}
+.snake-garden button{padding-inline:8px}
+.snake-garden button:enabled:hover{background:#d9efda}
+.snake-garden .snake-actions button:first-child{background:#245839;color:white}
+.snake-garden button:disabled{background:#e3e9e3;color:#46574c;opacity:1;cursor:default}
+.snake-play{display:grid;gap:12px;align-items:start;grid-template-columns:minmax(0,1fr)}
+.snake-side{display:grid;gap:8px;min-width:0;grid-template-columns:minmax(0,1fr)}
+.snake-side .app-status{color:#183322;background:#fff;border-radius:6px;overflow-wrap:anywhere}
+.snake-garden .snake-dpad{grid-template-columns:repeat(3,minmax(0,1fr))}
+.snake-garden .snake-header select{max-width:100%}
+.snake-garden .snake-save-fields input{min-width:0;width:100%;flex:1 1 140px}
+.snake-side details{background:#fff}
+.snake-side .snake-setting{margin-right:6px}
+.snake-setting input[type=range]{max-width:100%}
+.snake-side summary{min-height:32px;line-height:32px}
+.snake-board{width:min(100%,max(240px,calc(100cqh - 162px)));min-width:0;justify-self:center;aspect-ratio:1;position:relative;outline-offset:3px;border-radius:10px;overflow:hidden;box-shadow:0 8px 24px #18332130;touch-action:none}
+.snake-board canvas{position:absolute;inset:0;width:100%!important;height:100%!important;touch-action:none}
 .snake-board:focus-visible{outline:3px solid #3f73cb}
-.snake-guide{flex:0 1 200px;min-width:140px;padding:12px;border-radius:10px;background:#f9f3d9;border:1px solid #ccbd82;text-align:center}
+.snake-guide{min-width:0;padding:12px;border-radius:10px;background:#f9f3d9;border:1px solid #ccbd82;text-align:center}
 .snake-guide-art{position:relative;height:126px;margin:auto;width:110px}
 .snake-guide-art .snake-sprout{position:absolute;left:48px;top:2px;color:#58a647;font-size:28px;animation:snake-sway 2.2s ease-in-out infinite}
 .snake-guide-art .snake-face{position:absolute;left:13px;top:35px;width:84px;height:64px;border-radius:50% 50% 43% 43%;background:#73ba62;border:3px solid #31592c}
@@ -29,15 +44,13 @@
   .snake-header,.snake-actions{gap:6px}
   .snake-field{font-size:13px}
   .snake-header select,.snake-actions button,.snake-save-fields button{min-height:44px;flex:1 1 calc(50% - 6px)}
-  .snake-play{flex-direction:column;min-height:0}
-  .snake-board{width:100%;max-width:none;min-height:240px;max-height:min(68vh,480px);margin:0 auto}
   .snake-guide{display:grid;grid-template-columns:82px 1fr;text-align:left;width:100%;box-sizing:border-box;padding:8px}
   .snake-guide-art{height:82px;transform:scale(.65);transform-origin:top left}
   .snake-guide-label,.snake-rive-pending,.snake-goal{grid-column:2}
   .snake-dpad{max-width:none;width:100%}
   .snake-dpad button{min-height:52px;font-size:16px}
   .snake-save-fields{flex-direction:column;align-items:stretch}
-  .snake-save-fields input{width:100%;min-width:0}
+  .snake-garden .snake-save-fields input{flex:auto;width:100%;min-width:0}
 }
 
 /* Tier 2: Full 1080p Desktop Display (1024px - 2559px) */
@@ -45,7 +58,6 @@
   .snake-garden{padding:16px;gap:12px}
   .snake-play{gap:20px}
   .snake-board{max-width:680px}
-  .snake-guide{flex:0 1 220px}
   .snake-summary{font-size:15px}
 }
 
@@ -57,7 +69,7 @@
   .snake-summary{font-size:22px;padding:12px 18px}
   .snake-play{gap:28px}
   .snake-board{max-width:1100px}
-  .snake-guide{flex:0 1 320px;padding:20px}
+  .snake-guide{padding:20px}
   .snake-guide-art{height:160px;width:140px;transform:scale(1.25);transform-origin:center top}
   .snake-guide-label{font-size:20px}
   .snake-rive-pending{font-size:14px}
@@ -74,3 +86,31 @@
 }
 
 @media(prefers-reduced-motion:reduce){.snake-sprout{animation:none!important}}
+
+/* Follow the window when tiled, even on a wide monitor. */
+@container (min-width: 610px) {
+  .snake-play{grid-template-columns:minmax(0,1fr) clamp(268px,32cqw,440px)}
+  .snake-board{justify-self:end}
+  .snake-guide{order:-1}
+}
+@container (max-height: 930px) {
+  .snake-guide{display:grid;grid-template-columns:80px 1fr;text-align:left;align-items:center;padding:8px}
+  .snake-guide-art{grid-row:1 / span 3;width:110px;height:84px;transform:scale(.65);transform-origin:top left}
+  .snake-guide-art .snake-pot{top:89px}
+  .snake-guide-label,.snake-rive-pending,.snake-goal{grid-column:2}
+}
+@container (max-width: 609px) {
+  .snake-header,.snake-actions{gap:6px}
+  .snake-field{max-width:100%}
+  .snake-garden .snake-dpad button{font-size:14px;padding-inline:3px}
+  .snake-play{gap:8px}
+}
+/* Keep the board and controls together when the desktop is much wider than the play area. */
+@container (min-width: 610px) {
+  .snake-play{width:100%;max-width:calc(min(1100px,max(260px,100cqh - 162px)) + clamp(268px,32cqw,440px) + 20px);margin-inline:auto}
+}
+@container (max-width: 609px) {
+  .snake-board{width:min(100%,max(240px,calc(100cqh - 222px)))}
+}
+.snake-dpad-center{font-size:0}
+.snake-dpad-center::before{content:"";width:26px;height:24px;border-radius:8px;background:radial-gradient(circle at 30% 35%,#183523 2px,transparent 2.5px),radial-gradient(circle at 70% 35%,#183523 2px,transparent 2.5px),#f2d760;border:1px solid #7b6822}
