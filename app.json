@@ -1,1 +1,19 @@
-{}
+{
+  "assets": [
+    "assets/cover.webp",
+    "assets/firefly.mp3",
+    "assets/fredoka-LICENSE.txt",
+    "assets/fredoka.woff2",
+    "assets/grove.webp",
+    "assets/harvest.webp",
+    "assets/moon.webp",
+    "assets/orchard.webp",
+    "assets/patch.webp",
+    "assets/picnic.mp3",
+    "assets/pool.webp",
+    "assets/portrait.webp",
+    "assets/tools.webp",
+    "assets/vine.webp",
+    "assets/winding.mp3"
+  ]
+}

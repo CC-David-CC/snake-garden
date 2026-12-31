@@ -1,16 +1,16 @@
 {
   "name": "@ksu/snake-garden",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "test": "node --experimental-strip-types --test tests/*.test.ts",
-    "typecheck": "tsc --noEmit -p tsconfig.json"
-  },
-  "dependencies": {
-    "phaser": "4.2.1"
+    "test": "node --experimental-strip-types --test tests/*.test.ts tests/*.test.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "build": "node build.mjs"
   },
   "devDependencies": {
+    "@types/node": "24.19.5",
+    "esbuild": "0.28.2",
     "typescript": "7.0.2"
   }
 }

@@ -1,80 +1,38 @@
-# Snake Garden — desktop integration
+# Snake Garden
 
-Snake Garden is a Phaser 4.2.1 grid game with six campaign gardens, classic
-endless play and three fixed logical speeds. The rules model uses one queued
-turn per movement tick, seeded food placement, rock collision and the specified
-tail-vacation rule. A full board or campaign growth goal ends as a win.
+Follow Fig through 18 gardens in six regions. Choose **APPs → Games → Arcade games → Snake Garden** and start with **Play trail**. **Gardens** lets you jump to any level and change pace.
 
-The desktop app exposes a synchronous `mount(host)` and idempotently disposes
-only its own Phaser engine, listeners, resize observer, audio context and file
-subscription. Desktop keyboard controls and phone-sized direction buttons are
-both available; swiping the board is supplemental.
+## On the trail
 
-Save and Open use the signed-in desktop's `My files` context. Files retain an
-expected version, show changed/conflicting-copy warnings, store the full logical
-snapshot including queued turn and tick remainder, and reopen paused.
+Swipe on the garden, tap the direction pad, or use the arrow keys or WASD. Steering starts play. The center button starts, pauses or moves one cell in Step mode. Space pauses during a run. Escape or P opens the game menu. Two turns can be buffered. You can cross the very last cell of your tail as it moves away.
 
-## Current limitation
+Eat the required fruit and pass through the glowing arch. Each garden awards a star for finishing, a star for finding both gold stars and a star for meeting the step target. The album records the best result for each garden and unlocks eight snake colors. The score tracker rewards chains of fruit within 18 moves. A blue hourglass slows the pace and doubles fruit points for 24 moves.
 
-No authored `garden-guide.riv` is supplied. The app shows a clearly labelled
-procedural seedling guide and does **not** claim the Rive acceptance gate is
-complete. Final artwork, physical-phone testing and the full per-game
-acceptance matrix remain open.
+- Gold keys unlock red gates. Violet tunnels connect distant squares. Turquoise borders wrap around.
+- Arrows turn Fig for the next square unless that would reverse her into her neck.
+- U, Ctrl+Z or **Rewind** takes back up to eight inputs. Each trail attempt has two rewinds, including after a collision.
+- **More modes** offers Classic, Open borders and a daily harvest. The daily course and starting seed change at midnight UTC. You get 150 moves at Classic speed.
+- **Options** includes four paces from Step to Dash, sound levels, reduced motion, contrast, a steering hint and a frame meter.
 
-## Verification
+## Saving a game
 
-From the desktop worktree:
+Automatic recovery remembers the latest attempt. Returning from pause, opening a file or continuing a game waits for a direction or the center button before moving. The file includes the body, pickups, seed state, queued turns, time within a move, rewind history and album. Opening another album keeps the better local records.
+
+Use **Game files** to save or open a separate `.game.json` copy. Guests can download a copy in Files before closing the tab. Signed-in players use their own My files workspace. Named files track revisions and warn if another window changes a file. This release uses the `snake-garden/1` format.
+
+## Development
+
+Run from this checkout with Node 24.
 
 ```sh
-npm run typecheck --prefix apps/games/01-phaser-arcade/snake-garden
-npm test --prefix apps/games/01-phaser-arcade/snake-garden
-node tests/snake-garden-browser.test.mjs
-CODI_PHONE=1 node tests/snake-garden-browser.test.mjs
-node tests/snake-garden-account.test.mjs
+npm ci
+npm run typecheck
+npm test
+npm run build
 ```
 
-The browser fixture is memory-backed. The account test must point only at an
-isolated loopback account server.
+Run `node build.mjs --demo` and serve `dist/` over HTTP for a standalone preview with quick resume. Named Files require the WebOS desktop. The release entry is `index.mjs`. The Canvas 2D view caches the terrain separately from Fig and the animated pickups. Art, type and the three music tracks are bundled locally. See [asset credits](ASSETS.md).
 
-Resuming or queuing a turn after a save marks the logical state unsaved. Saving
-captures a paused snapshot, holds game controls at that boundary, and warns if
-closed during the save. The app also pauses when its desktop window loses focus,
-is hidden or rolled up, or the browser blurs; Resume is explicit. Imported snake
-bodies are bounded to the board and checked for invalid cells. Local desktop and
-emulated-phone account checks cover save boundaries, focus, synchronization and
-account isolation. Physical phone and physical audio output remain unverified.
+`tests/trail.test.mjs` contains a full three-star route for each garden with a checkpoint round trip after every move. It also exercises controls, collision, timing, daily seeds, imports, rewinds and record merging. `tests/checkpoint.test.mjs` exercises guest and account ownership. The earlier preview model, its tests and the [original design notes](design/README.md) remain for reference. The release requires no Phaser or Rive runtime.
 
-A missing or invalid save used to restore a window now clears the failed
-reference and leaves a new paused garden. Local desktop and emulated-phone
-account tests cover an invalid save, playing, save/sync, close/reopen and paused
-refresh; a phone-sized missing-save test also passed. The original invalid file
-is untouched. Physical touch and authored Rive artwork remain unverified.
-
-## Design requirements
-
-The original [design brief, controls, save rules, artwork and acceptance plans](design/README.md) are retained as reference. They describe targets; the implementation and qualification status above takes precedence.
-
-## WebOS guest files and rendering
-
-Guests can save Snake Garden in the current tab. Use the game's Open control
-to choose a save in Files. Download **Snake Garden.game.json** from Files to
-keep it after the tab closes. Guest saves do not sync to an account.
-Signed-in sessions continue to use account files. Reopen the game after
-changing accounts.
-
-In the December 15, 2026 private Chromium preview at 1366 × 810, automated
-guest checks saved the initial state, closed the window, reopened the file
-through the game and saved it again. The downloads matched byte for byte
-within each session. Reopening took 3.0 seconds on the NVIDIA RTX PRO 6000
-and 3.1 seconds with SwiftShader. A separate WebGL probe confirmed
-the browser renderer. This workflow ran with software rendering. Gameplay
-performance, touch controls and signed-in recovery require separate checks.
-
-Run the storage regression tests with Node 24 using
-`node --test tests/game-workspace.test.mjs`.
-
-## Interactive controls and recovery · December 15, 2026
-
-After a collision or win, choose Start game to play again. The direction pad stays outside the board. The preview restarted after a collision, collected five seedlings and reopened the winning save.
-
-These automated guest checks passed in a private Chromium preview at 1366 × 810 with both an NVIDIA RTX PRO 6000 and SwiftShader software rendering. A separate WebGL probe identified each renderer. The checks cover this workflow and do not measure frame rate or establish phone, XR or signed-in compatibility. Guest saves last only in the current tab. Download a copy from Files before closing it.
+Browser verification uses Chromium with synthetic keyboard, pointer and phone touch input. Account storage beyond the test fixtures and physical devices need separate testing.
